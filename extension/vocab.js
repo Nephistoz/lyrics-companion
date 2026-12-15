@@ -8,13 +8,6 @@
 // data in it): lyrics and definitions are text from the internet, and this
 // keeps them from ever being interpreted as HTML.
 
-// mirrors THEMES in panel.js
-const LIGHT = {
-  "--bg": "#f8f6fb",
-  "--ink": "#1d1926",
-  "--haze": "#6b6478",
-  "--rule": "rgba(29, 25, 38, 0.08)",
-};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -102,13 +95,33 @@ async function render() {
 
 // Follow the theme + accent picked in the lyrics panel.
 async function applyTheme() {
+  // Same theme definitions as the panel (themes.js).
   const s = await SettingsStore.get();
-  const root = document.documentElement.style;
-  if (s.theme === "light") {
-    for (const [k, v] of Object.entries(LIGHT)) root.setProperty(k, v);
+  const t = Themes.get(s.theme);
+  const accent = /^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : t.accent;
+  const vars = {
+    "--bg": `rgb(${t.rgb})`,
+    "--ink": t.ink,
+    "--haze": t.haze,
+    "--rule": t.rule,
+    "--accent": accent,
+    "--mark": accent + (t.light ? "73" : "5C"),
+  };
+  if (t.terminal) {
+    Object.assign(vars, {
+      "--bezel": t.bezel,
+      "--bezel-lo": t.bezelLo,
+      "--bezel-ink": t.bezelInk,
+      "--dots": t.dots,
+      "--es-ink": t.esInk,
+      "--key": t.key,
+      "--key-edge": t.keyEdge,
+      "--key-ink": t.keyInk,
+    });
   }
-  root.setProperty("--accent", s.accent);
-  root.setProperty("--mark", s.accent + (s.theme === "light" ? "73" : "5C"));
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  root.classList.toggle("term", !!t.terminal);
 }
 
 // Songs that didn't resolve to lyrics (logged by LyricsProvider). Hidden
