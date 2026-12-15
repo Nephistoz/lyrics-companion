@@ -1,7 +1,8 @@
 /* panel.css — injected via manifest.json into music.youtube.com.
    Everything is prefixed lc- (Lyrics Companion) so it never collides with
    YouTube's styles. Colors and type flow through --lc-* variables that
-   panel.js sets on <body> from the user's settings.
+   panel.js sets on our own elements from the user's settings (themes.js
+   holds the theme definitions).
 
    Design rules, in short:
    - The lyrics are the hero; chrome stays quiet around them.
@@ -23,6 +24,22 @@
   src: url("chrome-extension://__MSG_@@extension_id__/fonts/LiterataItalic.woff2") format("woff2");
   font-weight: 300 700;
   font-style: italic;
+  font-display: swap;
+}
+
+/* Terminal themes: Departure Mono dresses labels and keycaps; IBM Plex Mono
+   is the optional "Mono" lyrics font. Both SIL OFL 1.1 (Fontsource builds,
+   latin subset). */
+@font-face {
+  font-family: "LC Departure";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/DepartureMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LC Plex Mono";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
   font-display: swap;
 }
 
@@ -627,6 +644,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* a row whose control doesn't fit beside its label drops it to the next
+   line, right-aligned, instead of overflowing the popover */
+.lc-set-row {
+  flex-wrap: wrap;
+}
+.lc-set-row > :last-child {
+  margin-left: auto;
+}
+
+/* theme tiles: a tiny picture of each theme */
+.lc-themes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.lc-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 4px 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--lc-haze);
+  text-align: center;
+}
+.lc-theme-pic {
+  display: block;
+  width: 100%;
+  height: 34px;
+  border-radius: 6px;
+}
+.lc-theme:hover {
+  color: var(--lc-ink);
+}
+.lc-theme.on {
+  color: var(--lc-ink);
+  box-shadow: 0 0 0 2px var(--lc-accent);
+}
+.lc-term .lc-theme {
+  font-family: var(--lc-chrome);
+}
+
 /* segmented control */
 .lc-seg {
   display: inline-flex;
@@ -834,6 +895,403 @@
   color: var(--lc-accent);
 }
 
+/* ---- terminal-only parts: hidden in the plain themes ---- */
+
+/* Plain themes: the screen wrapper is invisible to layout, so Night and
+   Paper look exactly as before. */
+#lc-screen {
+  display: contents;
+}
+#lc-shell,
+#lc-status,
+#lc-meter {
+  display: none;
+}
+
+/* "Caret" current line (any theme): a marker in the gutter, no color or
+   size change, so the words keep full contrast. Every line gets the gutter,
+   so nothing shifts when the caret moves. */
+.hl-caret .lc-line {
+  position: relative;
+  padding-left: 20px;
+}
+.hl-caret .lc-line.active::before {
+  content: "\203A"; /* › */
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--lc-chrome);
+  font-size: var(--lc-size);
+  line-height: 1.3;
+  color: var(--lc-accent);
+}
+.hl-caret .lc-line.active .lc-main {
+  text-shadow: 0 0 16px var(--lc-mark-faint);
+}
+
+/* ============================================================
+   TERMINAL THEMES (Terminal Aurora, Terminal Lilac)
+   A colored bezel frames a dark screen. The retro look is chrome only:
+   lyric lines keep the user's font and size.
+   ============================================================ */
+
+#lc-panel.lc-term {
+  width: 380px;
+  padding: 0 10px 10px;
+  background: var(--lc-bezel);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: inset 0 2px 0 var(--lc-bezel-hi), inset 0 -3px 0 var(--lc-bezel-lo), var(--lc-shadow);
+}
+/* the bezel is solid plastic: no frosted glass on it */
+#lc-panel.lc-term.lc-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* bezel strip: label + speaker grille. Also a drag handle. */
+.lc-term #lc-shell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 30px;
+  padding: 0 4px;
+  font: 12.5px var(--lc-chrome);
+  color: var(--lc-bezel-ink);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.lc-term #lc-shell:active {
+  cursor: grabbing;
+}
+.lc-grille {
+  flex: 1;
+  height: 9px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--lc-bezel-lo) 0 3px, transparent 3px 7px);
+  opacity: 0.8;
+}
+
+/* the glass */
+.lc-term #lc-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--lc-bg);
+  border: 3px solid var(--lc-rim);
+  border-radius: 13px;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+/* scanlines: one static overlay, ~4% strength. Never animated. */
+.lc-scan #lc-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+}
+
+.lc-term #lc-header {
+  padding: 12px 10px 10px 14px;
+  border-bottom: 0;
+  cursor: grab;
+}
+.lc-term #lc-art {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--lc-bg), 0 0 0 4px var(--lc-es-ink);
+}
+.lc-term #lc-artist {
+  margin-top: 3px;
+  font-family: var(--lc-chrome);
+  font-size: 12px;
+}
+
+/* status row: state on the left, saved words here on the right */
+.lc-term #lc-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  padding: 0 14px 6px;
+  font: 12px var(--lc-chrome);
+  color: var(--lc-haze);
+}
+.lc-term #lc-state {
+  color: var(--lc-accent);
+}
+
+/* song meter: cells light up as the lyrics advance */
+.lc-term #lc-meter {
+  display: flex;
+  gap: 3px;
+  flex: none;
+  height: 7px;
+  margin: 0 14px 10px;
+}
+.lc-term #lc-meter i {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--lc-meter-off);
+}
+.lc-term #lc-meter i.on {
+  background: var(--lc-accent);
+}
+
+.lc-term #lc-lines {
+  border-top: 2px dotted var(--lc-dots);
+  margin: 0 14px;
+  padding: 20px 8px 0 4px;
+}
+
+/* Spanish gets its own color (lilac in Aurora) */
+.lc-term .lc-sub {
+  color: var(--lc-es-ink);
+}
+.lc-term .lc-line.active .lc-sub {
+  color: var(--lc-es-ink-active);
+}
+
+/* karaoke: a dotted track under the current line, filling solid */
+.lc-term .lc-main {
+  position: relative;
+}
+.lc-term .lc-line.active .lc-main::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--lc-dots) 0 3px, transparent 3px 6px);
+}
+.lc-term.hl-classic .lc-line.active .lc-main::before {
+  display: none;
+}
+.lc-term .lc-main::after {
+  position: relative;
+  border-radius: 0;
+  background: var(--lc-accent);
+}
+
+/* footer */
+.lc-term #lc-foot {
+  margin: 0 14px;
+  padding: 9px 0 11px;
+  border-top: 2px dotted var(--lc-dots);
+}
+.lc-term #lc-timing-label,
+.lc-term #lc-drift-text,
+.lc-term .lc-plain-note,
+.lc-term .lc-source {
+  font-family: var(--lc-chrome);
+}
+.lc-term .lc-plain-note {
+  border-bottom: 2px dotted var(--lc-dots);
+}
+
+/* keycaps: cream face, darker skirt below; pressed = pushed down */
+.lc-term .lc-icon,
+.lc-term .lc-step,
+.lc-term .lc-quiet,
+.lc-term .lc-seg-btn,
+.lc-term .lc-primary {
+  background: var(--lc-key);
+  color: var(--lc-key-ink);
+  border: 0;
+  box-shadow: 0 3px 0 var(--lc-key-edge), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
+  font-family: var(--lc-chrome);
+  font-weight: 400;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.lc-term .lc-icon {
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+}
+.lc-term .lc-icon:hover,
+.lc-term .lc-icon[aria-expanded="true"] {
+  color: var(--lc-key-ink);
+  background: var(--lc-key);
+  filter: brightness(1.05);
+}
+.lc-term .lc-icon:active,
+.lc-term .lc-step:active,
+.lc-term .lc-quiet:active,
+.lc-term .lc-seg-btn:active,
+.lc-term .lc-primary:active,
+.lc-term .lc-icon[aria-expanded="true"] {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lc-key-edge);
+}
+.lc-term .lc-primary,
+.lc-term .lc-seg-btn.on {
+  background: var(--lc-accent);
+  color: var(--lc-on-accent);
+  box-shadow: 0 3px 0 var(--lc-accent-edge), 0 4px 6px -2px rgba(0, 0, 0, 0.35);
+}
+.lc-term .lc-seg-btn.on {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lc-accent-edge);
+}
+.lc-term .lc-stepper {
+  gap: 6px;
+  background: none;
+}
+.lc-term .lc-step {
+  width: 28px;
+  height: 26px;
+  border-radius: 6px;
+}
+.lc-term #lc-offset {
+  font-family: var(--lc-chrome);
+  color: var(--lc-ink);
+}
+.lc-term .lc-btn:focus-visible {
+  outline-color: var(--lc-accent);
+}
+
+/* collapsed pill = a single keycap on the bezel color */
+#lc-toggle.lc-term {
+  border: 0;
+  border-radius: 10px;
+  background: var(--lc-bezel);
+  color: var(--lc-bezel-ink);
+  font-family: var(--lc-chrome);
+  font-weight: 400;
+  box-shadow: inset 0 2px 0 var(--lc-bezel-hi), inset 0 -3px 0 var(--lc-bezel-lo), var(--lc-shadow);
+}
+
+/* settings drawer: raised glass with a bezel-colored frame */
+#lc-settings.lc-term {
+  border: 3px solid var(--lc-bezel);
+  border-radius: 14px;
+  font-family: var(--lc-chrome);
+}
+.lc-term .lc-set-title,
+.lc-term .lc-set-label,
+.lc-term .lc-set-desc,
+.lc-term .lc-set-hint,
+.lc-term .lc-set-value {
+  font-family: var(--lc-chrome);
+  font-weight: 400;
+}
+.lc-term .lc-set-h {
+  margin: 18px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px dotted var(--lc-dots);
+  font-family: var(--lc-chrome);
+  font-weight: 400;
+  color: var(--lc-accent);
+}
+.lc-term .lc-seg {
+  gap: 6px;
+  padding: 0 0 3px;
+  background: none;
+}
+.lc-term .lc-seg-btn {
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.lc-term .lc-swatch {
+  border-radius: 5px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+.lc-term .lc-swatch.on,
+.lc-term .lc-custom.on {
+  box-shadow: 0 0 0 2px var(--lc-raised), 0 0 0 4px var(--lc-ink);
+}
+.lc-term .lc-custom {
+  border-radius: 5px;
+}
+/* square keycap switch */
+.lc-term .lc-switch {
+  width: 38px;
+  border-radius: 5px;
+  background: var(--lc-key);
+  box-shadow: 0 2px 0 var(--lc-key-edge);
+}
+.lc-term .lc-switch::after {
+  border-radius: 3px;
+  background: var(--lc-bezel-lo);
+  box-shadow: none;
+}
+.lc-term .lc-switch:checked {
+  background: var(--lc-accent);
+  box-shadow: 0 2px 0 var(--lc-accent-edge);
+}
+.lc-term .lc-switch:checked::after {
+  background: var(--lc-key);
+  transform: translateX(16px);
+}
+
+/* word card: a cream "printout" with a bezel-colored title strip */
+#lc-popup.lc-term {
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--lc-key);
+  color: var(--lc-key-ink);
+  box-shadow: 0 4px 0 var(--lc-key-edge), var(--lc-shadow);
+}
+#lc-popup.lc-term::before {
+  content: "Word";
+  display: block;
+  padding: 8px 14px;
+  background: var(--lc-bezel);
+  color: var(--lc-bezel-ink);
+  font: 12px var(--lc-chrome);
+}
+#lc-popup.lc-term > * {
+  margin-left: 16px;
+  margin-right: 16px;
+}
+#lc-popup.lc-term > :first-child {
+  margin-top: 14px;
+}
+#lc-popup.lc-term > :last-child {
+  margin-bottom: 14px;
+}
+#lc-popup.lc-term .lc-pop-word {
+  font-size: 26px;
+}
+#lc-popup.lc-term .lc-pop-phon,
+#lc-popup.lc-term .lc-pop-pos,
+#lc-popup.lc-term .lc-pop-status,
+#lc-popup.lc-term .lc-pop-saved {
+  font-family: var(--lc-chrome);
+  font-weight: 400;
+  color: var(--lc-card-haze);
+}
+#lc-popup.lc-term .lc-pop-trans {
+  color: var(--lc-card-es);
+}
+#lc-popup.lc-term .lc-pop-def {
+  opacity: 1;
+}
+#lc-popup.lc-term .lc-pop-foot {
+  border-top: 2px dotted var(--lc-key-edge);
+}
+#lc-popup.lc-term .lc-pop-loading i {
+  background: var(--lc-key-edge);
+}
+#lc-popup.lc-term .lc-pop-saved svg {
+  color: var(--lc-card-es);
+}
+/* the close button sits on the title strip, top right */
+#lc-popup.lc-term .lc-icon {
+  width: 26px;
+  height: 24px;
+}
+
 /* ---- motion, only where it helps ---- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -842,7 +1300,8 @@
   .lc-main::after,
   .lc-sub,
   .lc-switch,
-  .lc-switch::after {
+  .lc-switch::after,
+  .lc-term .lc-btn {
     transition: none;
   }
   .lc-sweep,

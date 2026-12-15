@@ -19,6 +19,7 @@
 | M6.9 | Track-change desync: the clock-start invariant + tests | ✅ No longer starts mid-song |
 | M6.10 | Clock validated against the player bar (stalled-element bug) | 🔨 Built — awaiting verification |
 | M8 | UX redesign v2: design system, signature highlighter marks, live-preview settings | 🔨 Built 2026-10-23 — awaiting Robi's verification |
+| M9 | Terminal Aurora + Terminal Lilac themes (retro terminal look, Aurora is the new default) | 🔨 Built 2026-12-15 — awaiting Robi's verification |
 | M7 | (stretch) Phone auto-detection, publishing questions | ⬜ |
 
 ## Project structure
@@ -201,6 +202,19 @@ Plan agreed with Robi: three PRs in order, speed → responsive → customizatio
 - **Progress hairline** grows with `transform: scaleX(--lc-progress)` (0..1) instead of `width`, so its ~10 Hz updates skip layout and paint.
 - **Backdrop blur only when the panel is see-through** (`.lc-glass`, opacity < 100%). First tried a 90% cutoff, but at the default 92% sharp page edges then showed through; Robi chose to keep the glass look. Set opacity to 100% to skip the blur's per-frame GPU cost.
 - Spotlight dropped its 0.8px blur on non-current lines (color dimming does the job); `#lc-panel` has `contain: layout paint style`.
+
+## Terminal themes (2026-12-15) — Terminal Aurora (default) + Terminal Lilac
+
+Robi asked for a low-key retro redesign in his own colorways, with lyrics and learning still the focus. Plan doc: https://claude.ai/artifact/6D8CAshEG3x83pu19Lnq3D (mockups in the project's ui-refresh/retro/ folder).
+
+- **`extension/themes.js`** now holds every theme (Aurora, Lilac, Night = `dark`, Paper = `light`) for the panel, the "Your words" popup and (by hand, static) the companion. Add or tweak a theme there; nothing else mirrors the values any more.
+- **Terminal look = chrome only.** A colored bezel (`#lc-panel` padding + `#lc-shell` strip) frames the screen (`#lc-screen`, which is `display: contents` in plain themes, so Night/Paper render exactly as before). Status row (`#lc-state` + "N saved here"), a 24-cell song meter that fills by lyric line reached (updates only when the active line changes), dotted rules, cream keycap buttons, Departure Mono labels. Lyrics keep the user's font and size.
+- **Aurora:** screen `#0B191B`, teal bezel `#1E4A47`, ink `#DDE8E3` (14.3:1), mint accent `#42C892` (8.5:1), Spanish lines in lilac `#BC85F0` (6.6:1; new token `--lc-es-ink`). **Lilac:** screen `#1C1838`, lilac bezel `#A493CF`, cream ink `#F3EBDD`, orange `#F08A4B`.
+- **New settings:** theme tiles (4), `highlight: "caret"` (› marker in a gutter, no color/size change; works in every theme), `scanlines` ("Clean glass" switch, terminal only, static overlay), Mono lyrics font is now IBM Plex Mono. Switching theme also brings that theme's accent (and Caret for terminal themes).
+- **Default + migration:** `settingsStore.js` defaults to Aurora. Saved settings without `themeIntro` that are on Night get switched to Aurora once; choosing Night again sticks.
+- **Fonts** (SIL OFL, Fontsource latin builds): `fonts/DepartureMono.woff2` (22 KB), `fonts/IBMPlexMono-Medium.woff2` (15 KB). Robi approved bundling them.
+- Word card in terminal themes: cream "printout" with a bezel-colored "Word" strip; Spanish in `cardEs` (dark lilac / burnt orange, 5:1+ on cream).
+- Preview: `/dev/panel-preview.html?theme=aurora|lilac|dark|light` ("Theme" button cycles all four), `/dev/vocab-preview.html?theme=…`.
 
 ## Known issues / notes
 
