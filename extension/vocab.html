@@ -21,6 +21,10 @@
       font-weight: 300 700;
       font-style: italic;
     }
+    @font-face {
+      font-family: "LC Departure";
+      src: url("fonts/DepartureMono.woff2") format("woff2");
+    }
     :root {
       --bg: #1a1722;
       --ink: #f5f2fa;
@@ -249,6 +253,56 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+
+    /* ---- terminal themes (Terminal Aurora / Lilac): vocab.js adds .term
+       and the bezel/key variables. Bezel-colored header, dotted rules,
+       mono labels, lyric lines and words stay in the clean fonts. ---- */
+    .term header {
+      background: var(--bezel);
+      color: var(--bezel-ink);
+      border-bottom: 0;
+      box-shadow: inset 0 -3px 0 var(--bezel-lo);
+    }
+    .term h1,
+    .term #count,
+    .term #sync,
+    .term .song,
+    .term #misses summary,
+    .term #misses button,
+    .term .miss-sub {
+      font-family: "LC Departure", ui-monospace, monospace;
+      font-weight: 400;
+    }
+    .term #count,
+    .term #sync {
+      color: var(--bezel-ink);
+      opacity: 0.85;
+    }
+    .term .song-title {
+      font-weight: 400;
+      color: var(--accent);
+    }
+    .term .group + .group,
+    .term #misses,
+    .term #misses .miss {
+      border-top-style: dotted;
+      border-top-width: 2px;
+      border-color: var(--dots);
+    }
+    .term #misses .miss {
+      border-top: 0;
+      border-bottom: 2px dotted var(--dots);
+    }
+    .term .trans {
+      color: var(--es-ink);
+    }
+    .term #misses button {
+      border: 0;
+      border-radius: 6px;
+      background: var(--key);
+      color: var(--key-ink);
+      box-shadow: 0 2px 0 var(--key-edge);
+    }
   </style>
 </head>
 <body>
@@ -272,6 +326,7 @@
   <script src="lyricsProvider.js"></script>
   <script src="syncProvider.js"></script>
   <script src="settingsStore.js"></script>
+  <script src="themes.js"></script>
   <script src="meaningProvider.js"></script>
   <script src="vocabStore.js"></script>
   <script src="vocab.js"></script>

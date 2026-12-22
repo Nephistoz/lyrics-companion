@@ -36,28 +36,8 @@ const Panel = (() => {
 
   /* ---- design tokens the settings map onto ---- */
 
-  const THEMES = {
-    dark: {
-      rgb: "26, 23, 34", // Night #1A1722, at the user's opacity
-      raised: "#231F2D",
-      chip: "#3A3447",
-      ink: "#F5F2FA",
-      haze: "#A39DB2",
-      rule: "rgba(245, 242, 250, 0.09)",
-      ruleStrong: "rgba(245, 242, 250, 0.17)",
-      shadow: "0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 2px 10px rgba(0, 0, 0, 0.3)",
-    },
-    light: {
-      rgb: "248, 246, 251",
-      raised: "#FFFFFF",
-      chip: "#FFFFFF",
-      ink: "#1D1926",
-      haze: "#6B6478",
-      rule: "rgba(29, 25, 38, 0.08)",
-      ruleStrong: "rgba(29, 25, 38, 0.16)",
-      shadow: "0 24px 60px -16px rgba(40, 30, 60, 0.3), 0 2px 8px rgba(40, 30, 60, 0.08)",
-    },
-  };
+  // Color themes live in themes.js (shared with the popup and companion).
+  const THEMES = Themes.DEFS;
 
   const UI_FONT = '"LC Bricolage", "Segoe UI", system-ui, sans-serif';
   const ES_FONT = '"LC Literata", Georgia, "Times New Roman", serif';
@@ -65,18 +45,14 @@ const Panel = (() => {
     grotesk: UI_FONT, // key kept from v1 so saved settings still resolve
     system: 'system-ui, "Segoe UI", Roboto, sans-serif',
     serif: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
-    mono: '"Cascadia Code", Consolas, "Courier New", monospace',
+    mono: '"LC Plex Mono", "Cascadia Code", Consolas, "Courier New", monospace',
   };
   const FONT_NAMES = { grotesk: "Bricolage", system: "System", serif: "Serif", mono: "Mono" };
   const SIZES = { s: "16px", m: "19px", l: "22px", xl: "26px" };
   const GAPS = { compact: "10px", cozy: "18px", airy: "28px" };
-  const ACCENTS = [
-    ["#FFB454", "Amber"],
-    ["#FF6EC7", "Pink"],
-    ["#4DD8FF", "Sky"],
-    ["#A6F750", "Lime"],
-    ["#FF5C5C", "Coral"],
-  ];
+  // Terminal themes dress labels and buttons in a pixel mono; lyrics never.
+  const CHROME_FONT = '"LC Departure", "Cascadia Code", Consolas, monospace';
+  const METER_CELLS = 24; // the song as a row of cells (terminal themes)
 
   // Icons are fixed strings we wrote, never data, so innerHTML is safe here.
   const ICONS = {
@@ -95,23 +71,10 @@ const Panel = (() => {
   }
 
   function bgFor(theme, opacity) {
-    const rgb = (THEMES[theme] || THEMES.dark).rgb;
-    return `rgba(${rgb}, ${opacity})`;
+    return `rgba(${Themes.get(theme).rgb}, ${opacity})`;
   }
 
-  // Text on an accent-filled button: whichever of ink or white reads better
-  // against it (WCAG contrast), so any custom accent stays legible.
-  function onAccent(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    const lin = (c) => {
-      c /= 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    };
-    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-    const vsWhite = 1.05 / (L + 0.05);
-    const vsInk = (L + 0.05) / 0.0595; // luminance of Night #1A1722 + 0.05
-    return vsInk >= vsWhite ? "#1A1722" : "#FFFFFF";
-  }
+  const onAccent = Themes.onAccent;
 
   // Small DOM helper — all data goes in through textContent, never innerHTML.
   function node(tag, className, text) {
@@ -138,13 +101,20 @@ const Panel = (() => {
 
     root = document.createElement("div");
     root.id = "lc-panel";
+    // #lc-screen wraps the content. Plain themes ignore it (display:
+    // contents); terminal themes draw it as the glass inside a bezel, with a
+    // shell strip on top and a status row + song meter under the header.
     root.innerHTML = `
+      <div id="lc-shell" aria-hidden="true"><span>Lyrics</span><i class="lc-grille"></i></div>
+      <div id="lc-screen">
       <div id="lc-header">
         <img id="lc-art" alt="" draggable="false" hidden>
         <div id="lc-track"><div id="lc-title">Lyrics</div><div id="lc-artist"></div></div>
         <button type="button" class="lc-btn lc-icon" id="lc-gear" aria-label="Display settings" title="Display settings" aria-expanded="false">${icon("sliders")}</button>
         <button type="button" class="lc-btn lc-icon" id="lc-close" aria-label="Hide lyrics" title="Hide lyrics">${icon("close")}</button>
       </div>
+      <div id="lc-status"><span id="lc-state"></span><span id="lc-count"></span></div>
+      <div id="lc-meter" aria-hidden="true"></div>
       <div id="lc-lines"></div>
       <div id="lc-foot" hidden>
         <div id="lc-drift" hidden>
@@ -159,6 +129,7 @@ const Panel = (() => {
             <button type="button" class="lc-btn lc-step" id="lc-later" aria-label="Show lyrics 0.25 seconds later" title="Later">${icon("later")}</button>
           </div>
         </div>
+      </div>
       </div>`;
     document.body.appendChild(root);
     linesEl = root.querySelector("#lc-lines");
@@ -166,6 +137,8 @@ const Panel = (() => {
     artistEl = root.querySelector("#lc-artist");
     artEl = root.querySelector("#lc-art");
     gearBtn = root.querySelector("#lc-gear");
+    const meter = root.querySelector("#lc-meter");
+    for (let i = 0; i < METER_CELLS; i++) meter.appendChild(node("i"));
     artEl.addEventListener("error", () => (artEl.hidden = true));
     root.querySelector("#lc-close").addEventListener("click", () => setOpen(false));
     gearBtn.addEventListener("click", () => setSettingsOpen(settingsEl.hidden));
@@ -289,8 +262,24 @@ const Panel = (() => {
   }
 
   function buildDragAndResize() {
-    const header = root.querySelector("#lc-header");
+    // the header drags the panel; so does the bezel strip of terminal themes
+    for (const handle of [root.querySelector("#lc-header"), root.querySelector("#lc-shell")]) {
+      makeDragHandle(handle);
+    }
 
+    // The bottom-right corner is a native CSS resize handle; persist the
+    // result (debounced) once the user actually has an explicit size.
+    // offsetWidth of 0 = the panel was hidden, not resized — never save that.
+    new ResizeObserver(() => {
+      if (dragging || suppressResize || !root.style.width || !root.offsetWidth) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (root.offsetWidth) emit({ panel: currentLayout() });
+      }, 400);
+    }).observe(root);
+  }
+
+  function makeDragHandle(header) {
     header.addEventListener("pointerdown", (e) => {
       if (e.target.closest("button")) return; // header buttons stay clickable
       const r = root.getBoundingClientRect();
@@ -318,17 +307,6 @@ const Panel = (() => {
       emit({ panel: currentLayout() });
       if (!settingsEl.hidden) placeBeside(settingsEl, root.getBoundingClientRect().top);
     });
-
-    // The bottom-right corner is a native CSS resize handle; persist the
-    // result (debounced) once the user actually has an explicit size.
-    // offsetWidth of 0 = the panel was hidden, not resized — never save that.
-    new ResizeObserver(() => {
-      if (dragging || suppressResize || !root.style.width || !root.offsetWidth) return;
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        if (root.offsetWidth) emit({ panel: currentLayout() });
-      }, 400);
-    }).observe(root);
   }
 
   function applyLayout(p) {
@@ -386,45 +364,80 @@ const Panel = (() => {
   // For elements built after settings were applied (the word card).
   function adoptTheme(el) {
     for (const [k, v] of Object.entries(themeVars)) el.style.setProperty(k, v);
+    el.classList.toggle("lc-term", terminalOn);
   }
 
   function applySettings(s) {
     ensureBuilt();
     lastSettings = s;
-    const t = THEMES[s.theme] || THEMES.dark;
-    const accent = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : ACCENTS[0][0];
+    const t = Themes.get(s.theme);
+    const accents = Themes.accentsFor(s.theme);
+    const accent = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : accents[0][0];
     const vars = {
       "--lc-bg": bgFor(s.theme, s.opacity ?? 0.92),
       "--lc-raised": t.raised,
       "--lc-chip": t.chip,
       "--lc-ink": t.ink,
       "--lc-haze": t.haze,
+      "--lc-es-ink": t.esInk || t.haze, // Spanish lines
+      "--lc-es-ink-active": t.esInkActive || t.ink,
       "--lc-rule": t.rule,
       "--lc-rule-strong": t.ruleStrong,
       "--lc-shadow": t.shadow,
       "--lc-accent": accent,
       "--lc-accent-soft": accent + "59", // ~35% alpha: the Glow halo
-      "--lc-mark": accent + (s.theme === "light" ? "73" : "5C"), // highlighter ink
+      "--lc-accent-edge": Themes.shade(accent), // keycap skirt under accent keys
+      "--lc-mark": accent + (t.light ? "73" : "5C"), // highlighter ink
       "--lc-mark-faint": accent + "2E",
       "--lc-on-accent": onAccent(accent),
       "--lc-ui": UI_FONT,
+      "--lc-chrome": t.terminal ? CHROME_FONT : UI_FONT,
       "--lc-es": ES_FONT,
       "--lc-font": FONT_STACKS[s.font] || FONT_STACKS.grotesk,
       "--lc-size": SIZES[s.size] || SIZES.m,
       "--lc-gap": GAPS[s.spacing] || GAPS.cozy,
       "--lc-align": s.align === "center" ? "center" : "left",
       "--lc-origin": s.align === "center" ? "center center" : "left center",
-          };
+    };
+    if (t.terminal) {
+      Object.assign(vars, {
+        "--lc-bezel": t.bezel,
+        "--lc-bezel-hi": t.bezelHi,
+        "--lc-bezel-lo": t.bezelLo,
+        "--lc-bezel-ink": t.bezelInk,
+        "--lc-rim": t.rim,
+        "--lc-dots": t.dots,
+        "--lc-key": t.key,
+        "--lc-key-edge": t.keyEdge,
+        "--lc-key-ink": t.keyInk,
+        "--lc-card-es": t.cardEs,
+        "--lc-card-haze": t.cardHaze,
+        "--lc-meter-off": t.meterOff,
+      });
+    }
     setVars(vars);
+    setTerminal(!!t.terminal, s.scanlines !== false);
 
-    root.classList.remove("hl-glow", "hl-spotlight", "hl-classic");
-    root.classList.add(`hl-${s.highlight in { glow: 1, spotlight: 1, classic: 1 } ? s.highlight : "glow"}`);
+    const hl = s.highlight in { glow: 1, spotlight: 1, classic: 1, caret: 1 } ? s.highlight : "glow";
+    root.classList.remove("hl-glow", "hl-spotlight", "hl-classic", "hl-caret");
+    root.classList.add(`hl-${hl}`);
     root.classList.toggle("lc-selftest", !!s.blurUpcoming);
     root.classList.toggle("lc-subs", !!s.showTranslations);
     setGlass(s.opacity ?? 0.92);
 
     applyLayout(s.panel);
     if (!settingsEl.hidden) renderSettings(s);
+  }
+
+  // Terminal themes switch on a class on each of our elements; CSS does the
+  // rest. Scanlines are one static overlay, removable with "Clean glass".
+  let terminalOn = false;
+  let scanlinesOn = true;
+  function setTerminal(on, scanlines) {
+    terminalOn = on;
+    scanlinesOn = scanlines;
+    for (const el of themeTargets()) el.classList.toggle("lc-term", on);
+    root.classList.toggle("lc-scan", on && scanlines);
   }
 
   function setSettingsOpen(open) {
@@ -465,7 +478,9 @@ const Panel = (() => {
     return group;
   }
 
-  function switchRow(label, key, current, desc) {
+  // invert: the switch shows the opposite of the stored flag ("Clean glass"
+  // on = scanlines off).
+  function switchRow(label, key, current, desc, invert = false) {
     // a <label> wrapper makes the whole row toggle the switch
     const row = node("label", "lc-set-row");
     const lab = node("span", "lc-set-label", label);
@@ -474,7 +489,7 @@ const Panel = (() => {
     box.type = "checkbox";
     box.setAttribute("role", "switch");
     box.checked = !!current;
-    box.addEventListener("change", () => emit({ [key]: box.checked }));
+    box.addEventListener("change", () => emit({ [key]: invert ? !box.checked : box.checked }));
     row.append(lab, box);
     return row;
   }
@@ -483,7 +498,7 @@ const Panel = (() => {
     const wrap = node("div", "lc-swatches");
     const current = (s.accent || "").toUpperCase();
     let isPreset = false;
-    for (const [hex, name] of ACCENTS) {
+    for (const [hex, name] of Themes.accentsFor(s.theme)) {
       const b = button("lc-swatch", `${name} accent`);
       b.style.background = hex;
       const on = hex === current;
@@ -500,10 +515,43 @@ const Panel = (() => {
     const input = node("input");
     input.type = "color";
     input.setAttribute("aria-label", "Custom accent color");
-    input.value = /^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : ACCENTS[0][0];
+    input.value = /^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : Themes.get(s.theme).accent;
     input.addEventListener("change", () => emit({ accent: input.value.toUpperCase() }));
     custom.appendChild(input);
     wrap.appendChild(custom);
+    return wrap;
+  }
+
+  // Theme tiles: a tiny picture of each theme (bezel strip over its screen,
+  // accent underline). Switching theme also brings that theme's own accent,
+  // and the Caret highlight for terminal themes, so each arrives as designed;
+  // both stay changeable afterwards.
+  function themePicker(s) {
+    const wrap = node("div", "lc-themes");
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "Theme");
+    const current = Themes.DEFS[s.theme] ? s.theme : Themes.DEFAULT;
+    for (const id of Themes.ORDER) {
+      const t = Themes.DEFS[id];
+      const b = button("lc-theme");
+      const on = id === current;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      const swatch = node("i", "lc-theme-pic");
+      const top = t.bezel || `rgb(${t.rgb})`;
+      swatch.style.background = `linear-gradient(${top} 0 24%, rgb(${t.rgb}) 24%)`;
+      swatch.style.boxShadow = `inset 0 -4px 0 ${t.accent}, inset 0 0 0 1px rgba(127,127,127,.35)`;
+      b.append(swatch, node("span", "", t.name.replace("Terminal ", "")));
+      b.title = t.name;
+      b.addEventListener("click", () => {
+        if (id === current) return;
+        const patch = { theme: id, accent: t.accent };
+        if (t.terminal && s.highlight === "glow") patch.highlight = "caret";
+        if (!t.terminal && s.highlight === "caret") patch.highlight = "glow";
+        emit(patch);
+      });
+      wrap.appendChild(b);
+    }
     return wrap;
   }
 
@@ -541,8 +589,11 @@ const Panel = (() => {
     settingsEl.appendChild(top);
 
     settingsEl.appendChild(sectionHeading("Appearance"));
-    settingsEl.appendChild(labelled("Theme", segmented("theme", [["dark", "Dark"], ["light", "Light"]], s.theme)));
+    settingsEl.appendChild(themePicker(s));
     settingsEl.appendChild(labelled("Accent", accentPicker(s)));
+    if (Themes.get(s.theme).terminal) {
+      settingsEl.appendChild(switchRow("Clean glass", "scanlines", s.scanlines === false, "Hide the scanlines", true));
+    }
     settingsEl.appendChild(labelled("Panel opacity", opacityControl(s)));
 
     settingsEl.appendChild(sectionHeading("Lyrics"));
@@ -561,7 +612,7 @@ const Panel = (() => {
     settingsEl.appendChild(labelled("Text size", segmented("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]], s.size)));
     settingsEl.appendChild(labelled("Line spacing", segmented("spacing", [["compact", "Tight"], ["cozy", "Cozy"], ["airy", "Airy"]], s.spacing)));
     settingsEl.appendChild(labelled("Alignment", segmented("align", [["left", "Left"], ["center", "Center"]], s.align)));
-    settingsEl.appendChild(labelled("Current line", segmented("highlight", [["glow", "Glow"], ["spotlight", "Spotlight"], ["classic", "Simple"]], s.highlight)));
+    settingsEl.appendChild(labelled("Current line", segmented("highlight", [["caret", "Caret"], ["glow", "Glow"], ["spotlight", "Spotlight"], ["classic", "Simple"]], s.highlight)));
 
     settingsEl.appendChild(sectionHeading("Learning"));
     settingsEl.appendChild(switchRow("Spanish under each line", "showTranslations", s.showTranslations));
@@ -627,6 +678,8 @@ const Panel = (() => {
     linesEl.replaceChildren();
     linesEl.classList.remove("lc-playing");
     linesEl.scrollTop = 0;
+    root.querySelector("#lc-count").textContent = "";
+    setMeter(0);
   }
 
   // The song in the header: what YouTube says is playing. The LRCLIB match
@@ -647,8 +700,30 @@ const Panel = (() => {
     titleEl.title = matched ? `Lyrics matched${source ? ` on ${source}` : ""}: ${matched}` : "";
   }
 
+  /* ---- status row + song meter (shown by terminal themes) ---- */
+
+  function setState(text) {
+    root.querySelector("#lc-state").textContent = text;
+  }
+
+  // "3 saved here": how many different saved words this song holds.
+  function updateCount() {
+    const keys = new Set();
+    for (const span of linesEl.querySelectorAll(".lc-saved")) keys.add(keyOf(span.textContent));
+    root.querySelector("#lc-count").textContent = keys.size ? `${keys.size} saved here` : "";
+  }
+
+  // The meter fills by lyric line reached, so it costs nothing per tick:
+  // it only changes when the active line does.
+  function setMeter(fraction) {
+    const lit = Math.round(Math.max(0, Math.min(1, fraction)) * METER_CELLS);
+    const cells = root.querySelector("#lc-meter").children;
+    for (let i = 0; i < cells.length; i++) cells[i].classList.toggle("on", i < lit);
+  }
+
   function showLoading() {
     reset();
+    setState("Finding lyrics");
     showFoot(false);
     setMatched("");
     const skel = node("div", "lc-skeleton");
@@ -661,6 +736,7 @@ const Panel = (() => {
   // Empty and error states: say what happened and what to do about it.
   function showNotice({ title, detail, retry }) {
     reset();
+    setState(retry ? "Didn't load" : "No lyrics");
     showFoot(false);
     const box = node("div", "lc-notice");
     box.appendChild(node("p", "lc-notice-title", title));
@@ -686,12 +762,14 @@ const Panel = (() => {
     reset();
     showFoot(true);
     setMatched(matched, source);
+    setState("Synced");
     for (const line of lines) {
       const el = buildLine(line.text, false);
       linesEl.appendChild(el);
       lineEls.push(el);
     }
     appendSource(source);
+    updateCount();
   }
 
   // Unsynced lyrics (LRCLIB plain text, or YouTube Music's Lyrics tab):
@@ -703,10 +781,12 @@ const Panel = (() => {
     linesEl.appendChild(
       node("p", "lc-plain-note", "These lyrics aren't timed, so they won't follow the song.")
     );
+    setState("Not timed");
     for (const row of text.split("\n")) {
       linesEl.appendChild(buildLine(row, true));
     }
     appendSource(source);
+    updateCount();
   }
 
   // Spanish sub-lines, same order and length as the synced lines array.
@@ -734,6 +814,7 @@ const Panel = (() => {
         span.classList.remove("lc-saved", "lc-sweep");
       }
     }
+    updateCount();
   }
 
   /* ---- playback-driven state ---- */
@@ -749,6 +830,7 @@ const Panel = (() => {
     const el = lineEls[idx];
     // "playing" lets CSS tell sung lines from upcoming ones
     linesEl.classList.toggle("lc-playing", !!el);
+    setMeter(el ? (idx + 1) / lineEls.length : 0);
     if (!el) return; // idx -1: before the first line
 
     el.classList.add("active");

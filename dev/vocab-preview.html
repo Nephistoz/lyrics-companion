@@ -15,9 +15,10 @@
 <body>
   <iframe id="frame" title="Your words"></iframe>
   <script>
-    const theme = new URLSearchParams(location.search).get("theme") || "dark";
+    const theme = new URLSearchParams(location.search).get("theme") || "aurora";
+    const ACCENT = { aurora: "#42C892", lilac: "#F08A4B" }; // themes.js defaults
     const DATA = {
-      settings: { theme, accent: "#FFB454" },
+      settings: { theme, accent: ACCENT[theme] || "#FFB454", themeIntro: 1 },
       vocab: [
         { id: "5", word: "exits", translation: "salidas", meaning: "Ways out of a place; on a highway, the ramps that leave it.", songTitle: "Streetlight Static", artist: "The Midnight Notebooks", lyricLine: "Counting exits like they owe me something" },
         { id: "4", word: "reminiscing", translation: "recordando", meaning: "Recalling the past in a fond or nostalgic way.", songTitle: "Streetlight Static", artist: "The Midnight Notebooks", lyricLine: "Half awake and reminiscing in the rain" },
